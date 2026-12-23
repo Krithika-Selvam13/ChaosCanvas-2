@@ -1,133 +1,52 @@
-Conversation Log
-You are the Testing Agent for ChaosCanvas-2. Audit index.html for UI/UX bugs, accessibility issues (contrast, keyboard navigation, aria-labels), and edge cases across all four states (empty, loading, success, error). Report any tiny bug you find and the exact one-line fix.
-
-Read-only audit of index.html (312 lines). No files were modified.
-
-1. Critical & High-Impact Bugs
-#	Severity	Line	Bug	Exact One-Line Fix
-1	Critical	index.html	Upload button unreachable by keyboard & screen readers. class="hidden" (display: none) removes #fileInput from tab order and the accessibility tree.	<input id="fileInput" type="file" accept="image/*" class="sr-only" />
-2	High	index.html	Heatmap SVG renders behind uploaded screenshots. #previewContent has z-10 (L163) while the <svg> has no z-index, hiding the overlay behind opaque images.	<svg aria-hidden="true" class="absolute inset-0 z-20 w-full h-full pointer-events-none opacity-80" viewBox="0 0 600 180" preserveAspectRatio="none">
-3	High	index.html	Rage-click stalls loading indefinitely. #heroRunBtn stays enabled during loading; repeated clicks call clearTimeout(loadingTimer) (L253) and restart the 1.1s timer forever.	Add inside runStressTest(): document.getElementById("heroRunBtn").disabled = true; (and restore false in setState() when target !== "loading").
-4	High	index.html	Non-image files accepted & rendered as broken <img>. accept="image/*" is only a picker hint; switching to "All Files" bypasses it and passes .txt/.pdf straight to readAsDataURL().	`if (!file
-5	High	index.html	Mobile Preview: On stays stuck in desktop grid layout. Tailwind sm: (sm:grid-cols-2, sm:flex-row) reads the viewport width, not #workspaceFrame's max-w-[390px], crushing 2-column cards into ~165px strips on desktop.	In <style>, add #workspaceFrame.max-w-\[390px\] .sm\:grid-cols-2 { grid-template-columns: 1fr !important; }
-6	High	index.html	Footer text fails WCAG AA contrast. text-slate-500 on #05050d is 4.27:1 (4.08:1 over the 3% white grid line), below the 4.5:1 minimum for 11px text.	<footer class="border-t border-cyan-500/20 py-4 text-center text-xs text-slate-400"> (7.92:1)
-7	High	index.html	Loading text fails WCAG AA contrast mid-pulse. animate-pulse drops text-cyan-300 to 50% opacity, lowering contrast from 13.38:1 to 4.00:1 on .neon-card.	<span class="text-xs font-semibold text-cyan-300">Scanning layout with 4 AI personas...</span>
-2. Accessibility Audit (Contrast, Keyboard, ARIA, Motion)
-Contrast (WCAG 2.1 AA: 4.5:1 text / 3.0:1 UI boundaries)
-Pass (text): Hero eyebrow/gradient h1 (7.13–13.38:1), body slate-300 (13.07:1), slate-400 labels (7.57–7.65:1), .neon-btn-primary #05050d on #8b5cf6 (4.80:1 midpoint — passes, though tight), persona badges text (8.56–9.95:1).
-Fail (text): Footer text-slate-500 (4.27:1 / 4.08:1 on grid) and pulsing loading span (4.00:1 at trough) — listed above.
-Fail (3:1 non-text UI boundaries):
-Inactive .state-pill border-slate-700 (L105-L107, L261): 1.87:1 → swap border-slate-700 for border-slate-500 (4.08:1).
-#toggleViewBtn border-cyan-500/40 (L67): 2.12:1 → swap for border-cyan-400/60.
-#resetBtn border-rose-500/40 (L70) and #simulateErrorBtn (L91): 1.70:1 → swap for border-rose-400/60 (3.21:1 on .neon-card).
-Decorative borders under 3:1 (non-interactive, minor): Neon Future badge border-fuchsia-400/50 (2.72:1, L62), empty icon box border-cyan-400/40 (2.57:1, L116), severity badge borders HIGH (1.70:1, L182/L196), MED (2.29:1, L189), LOW (2.17:1, L203).
-Keyboard Navigation & Focus
-index.html: Even after changing #fileInput to sr-only, <label> has no visible focus indicator when the inner input is focused.
-One-line fix: add focus-within:ring-2 focus-within:ring-cyan-300 to the <label> class list.
-index.html: Missing explicit for="fileInput" on <label> (implicit works, explicit improves assistive-tech compatibility).
-One-line fix: <label for="fileInput" class="...">.
-index.html, L70, L88, L91, L104-L107, L130, L210, L228: All <button> elements omit type="button" (safe outside a <form>, fragile if wrapped later).
-One-line fix: add type="button" to each <button>.
-ARIA Labels, Roles & Live Regions
-Line	Missing Attribute	Exact One-Line Fix
-L56	CC monogram read aloud as "CC ChaosCanvas"	<div aria-hidden="true" class="w-8 h-8 ...">
-L67	#toggleViewBtn lacks toggle state	<button id="toggleViewBtn" type="button" aria-pressed="false" ...>
-L301	JS never updates aria-pressed on #toggleViewBtn	toggleViewBtn.setAttribute("aria-pressed", String(mobileMode));
-L70	#resetBtn lacks descriptive label	<button id="resetBtn" type="button" aria-label="Reset workspace and clear uploaded screenshot" ...>
-L89	Raw ⚡ emoji read as "High voltage sign"	<span aria-hidden="true">⚡</span> Launch Stress Test
-L103	State pill container lacks group role & label	<div role="group" aria-label="Preview UI state" class="flex flex-wrap gap-1.5" id="stateButtons">
-L104-L107	State pills lack aria-pressed (active state conveyed by color only)	Add aria-pressed="true" on empty, aria-pressed="false" on others
-L259	JS never syncs aria-pressed on .state-pill	btn.setAttribute("aria-pressed", String(active));
-L112	State transitions never announced to screen readers	<section aria-live="polite" class="neon-card rounded-2xl p-5 sm:p-6 min-h-[280px] flex flex-col justify-center">
-L116	Decorative 🛰️ emoji exposed	<div aria-hidden="true" class="w-14 h-14 ...">
-L137	Loading container lacks status semantics	<div id="state-loading" role="status" aria-busy="true" class="hidden space-y-4 py-2">
-L142	Skeleton shimmer boxes not hidden from screen readers	Wrap L142–L148 in <div aria-hidden="true" class="space-y-4">
-L155	Decorative emerald dot	<span aria-hidden="true" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
-L169	Heatmap SVG exposed to screen readers	Add aria-hidden="true" (combined with z-20 fix above)
-L217	Error state lacks role="alert"	<div id="state-error" role="alert" class="hidden text-center space-y-4 py-6">
-L218	Decorative ⚠️ emoji exposed	<div aria-hidden="true" class="w-14 h-14 ...">
-Motion & Forced-Colors Mode
-index.html: .skeleton shimmer ignores prefers-reduced-motion: reduce.
-One-line fix (in <style>): @media (prefers-reduced-motion: reduce) { .skeleton, .animate-pulse { animation: none !important; } }
-index.html: text-transparent bg-clip-text can disappear in Windows Forced Colors / High Contrast Mode.
-One-line fix: add forced-colors:text-[CanvasText] forced-colors:bg-none to the <span>.
-3. Edge Cases Across All Four States
-Empty (#state-empty, L115-L134):
-Same-file re-upload silent no-op (L296): fileInput.value is only cleared on Reset, not after upload; selecting the same file again doesn't fire change. One-line fix: add fileInput.value = ""; at the end of reader.onload.
-No reader.onerror handler (L292-L297): Unreadable/corrupted files fail silently with zero UI feedback. One-line fix: reader.onerror = () => setState("error");
-No file-size guard (L290): Very large images can stall readAsDataURL() and freeze the tab. One-line fix: if (file.size > 10 * 1024 * 1024) { setState("error"); return; }
-Loading (#state-loading, L137-L149):
-Async FileReader race condition (L293): Clicking Reset, Simulate Error State, or a state pill while a large image is still reading doesn't cancel reader; when reader.onload finishes, it yanks the UI back into loading → success. One-line fix: track let activeReader = null; and call if (activeReader) { activeReader.abort(); activeReader = null; } in setState().
-No <h2> heading inside #state-loading: Empty, Success, and Error all have <h2>, Loading has only <span>. One-line fix: change L139 <span> to <h2 class="text-xs font-semibold text-cyan-300">...</h2>.
-Success (#state-success, L152-L214):
-Distorted heatmap circles (L169): preserveAspectRatio="none" stretches circles into flat ovals on desktop and tall ellipses in Mobile Preview. One-line fix: change preserveAspectRatio="none" to preserveAspectRatio="xMidYMid slice".
-Stale uploaded image on "Run Demo Stress Test": After uploading an image, clicking the Empty pill and then "Run Demo Stress Test" still displays the previously uploaded image instead of "Demo Checkout Screen" (only #resetBtn resets previewContent). One-line fix (in #emptyRunBtn listener, L275): reset previewContent.innerHTML to the demo markup before calling runStressTest().
-Generic alt="Uploaded UI" & innerHTML string interpolation (L294): Use document.createElement("img") with img.alt = file.name and previewContent.replaceChildren(img) instead of raw innerHTML.
-Persona headings use <span> instead of <h3> (L181, L188, L195, L202): Breaks screen-reader heading navigation under <h2>. One-line fix: replace <span class="font-bold text-white"> with <h3 class="font-bold text-white">.
-Hardcoded score/insights (L156-L158): Always displays SCORE: 82 / 100 and the same 4 insights regardless of uploaded screenshot (expected for a mock prototype, worth labeling as demo data).
-Error (#state-error, L217-L232):
-Dead-end retry on bad input: Copy tells users "Check your input file and retry" (L224), yet the only button is Retry Scan (L228), which re-runs and shows "Success" with the old/broken preview. One-line fix: add a secondary button beside #retryBtn: <button type="button" onclick="setState('empty')" class="px-5 py-2.5 rounded-xl border border-slate-500 text-slate-200 hover:bg-slate-800 text-xs font-semibold transition">Upload New File</button>.
-Global / State Switcher:
-Semantic hover colors permanently wiped after first click (L261): HTML gives Success hover:border-emerald-400/60 (L106) and Error hover:border-rose-400/60 (L107), but setState() overwrites btn.className on every pill with hover:border-cyan-400/60. One-line fix: preserve each pill's hover class using a lookup map { empty: "hover:border-cyan-400/60", loading: "hover:border-cyan-400/60", success: "hover:border-emerald-400/60", error: "hover:border-rose-400/60" }[btn.dataset.state].
-Mobile Preview: On does nothing on narrow viewports (< 430px): max-w-[390px] has no visual effect when the screen is already ≤ 390px, and #resetBtn doesn't reset mobileMode.
-4. Tiny Bugs Violating ChaosCanvas's Own 4 Personas
-78-Yr Accessibility Advocate ("secondary label font size above 12px"): 8 labels sit below 12px — L62 (text-[10px]), L80 (text-[11px]), L140 (text-[11px]), L158 (text-[11px]), L182/L189/L196/L203 (text-[10px]), L238 (text-[11px]). One-line fix per label: replace text-[10px] / text-[11px] with text-xs (or text-[13px] to strictly exceed 12px).
-Colorblind User ("never rely on hue alone"): Active vs inactive .state-pill (L104-L107) shares identical font-semibold weight and differs only by cyan vs slate border/fill. One-line fix (in L260): add underline underline-offset-4 (or ring-1 ring-cyan-300 font-bold) to the active pill class string.
-Rage-Clicking Gamer ("loading lock immediately on click"): #heroRunBtn has no disabled/busy lock — covered in Critical/High bug #3 above.
-Distracted Commuter ("thumb-friendly full-width buttons"): #retryBtn (L228) and #runAgainBtn (L210) aren't full-width on mobile, and header/pill buttons are ~26–30px tall (below 44px touch targets). One-line fix: add w-full sm:w-auto min-h-[44px] to #retryBtn and #runAgainBtn, and min-h-[36px] / py-2 to .state-pill, #toggleViewBtn, and #resetBtn.
-
-If you'd like, I can apply all of these fixes directly to index.html.
-
-Follow-up verification of the remaining proposed contrast fixes (all pass WCAG 2.1 AA):
-
-Footer text-slate-400: 7.92:1 on #05050d (7.57:1 over the 3% grid tint)
-Loading text-cyan-300 (without animate-pulse): 13.38:1 on .neon-card
-Inactive .state-pill border-slate-500: 4.08:1 on .neon-card
-#toggleViewBtn border-cyan-400/60: 4.43:1 on #05050d
-#resetBtn border-rose-400/60: 3.24:1 on #05050d
-#simulateErrorBtn border-rose-400/60: 3.21:1 on .neon-card
-Badge borders at /60 opacity: Neon Future border-fuchsia-400/60 3.48:1, HIGH border-rose-400/60 3.21:1, MED border-amber-400/60 4.69:1, LOW border-cyan-400/60 4.43:1
-yes apply lall of these fixes directyto html.index 
-
-All reported fixes have been applied to index.html (preserving the existing .neon-btn-primary hover/active/focus-visible glow and hero spacing updates that were already in the file).
-
-Summary of Changes
-
-Keyboard, Focus & Semantics
-
-Changed #fileInput from class="hidden" to class="sr-only" and added for="fileInput" + focus-within:ring-2 focus-within:ring-cyan-300 on its <label>.
-Added type="button" to every <button>.
-Added role="group" aria-label="Preview UI state" on #stateButtons, aria-pressed syncing on .state-pill and #toggleViewBtn, and aria-label on #resetBtn.
-Added aria-live="polite" on the dynamic state container, role="status" aria-busy="true" on #state-loading, role="alert" on #state-error, and aria-hidden="true" on decorative emojis (⚡, 🛰️, ⚠️), CC monogram, emerald dot, skeleton placeholders, and heatmap <svg>.
-Upgraded loading status label to <h2> and persona card titles to <h3> inside <article> elements.
-Added @media (prefers-reduced-motion: reduce) for .skeleton/.animate-pulse, .neon-btn-primary:disabled styles, and forced-colors fallback on the gradient hero <span>.
-
-Contrast, Typography & Touch Targets
-
-Footer updated from text-[11px] text-slate-500 (4.27:1) to text-xs text-slate-400 (7.92:1 on #05050d).
-Removed animate-pulse from the loading status heading so it stays at 13.38:1.
-Upgraded all text-[10px] / text-[11px] labels to text-xs.
-Raised UI border contrast: inactive .state-pill to border-slate-500 (4.08:1), #toggleViewBtn to border-cyan-400/60 (4.43:1), #resetBtn (3.24:1) / #simulateErrorBtn (3.21:1) to border-rose-400/60, and badge borders to /60 opacity (3.21–4.69:1).
-Added non-color active indicator (font-bold ring-1 ring-cyan-300 underline underline-offset-4) on the active state pill.
-Increased tap targets (min-h-[36px] on header/pill buttons; w-full sm:w-auto min-h-[44px] on #emptyRunBtn, #runAgainBtn, #errorEmptyBtn, #retryBtn).
-
-State, Layout & File-Handling Fixes
-
-Layered heatmap <svg> above uploaded screenshots with z-20 and switched preserveAspectRatio from "none" to "xMidYMid slice".
-Added #workspaceFrame.max-w-\[390px\] CSS overrides so Mobile Preview: On actually stacks sm:grid-cols-2 grids, sm:flex-row rows, and sm:w-auto buttons into single-column mobile layout.
-Locked #heroRunBtn (disabled = true, aria-busy="true", "Scanning..." label) during loading to prevent rage-click stalls, and restored it cleanly in setState().
-Added pillHoverClasses lookup so Success and Error pills keep their emerald/rose hover borders across clicks.
-Hardened #fileInput upload: MIME check (image/*), 10 MB size guard, activeReader.abort() race-condition protection, reader.onerror handler, safe createElement("img") + replaceChildren(img) with img.alt = file.name, and clearing fileInput.value = "" after load to allow same-file re-upload.
-Reset previewContent back to "Demo Checkout Screen" on #emptyRunBtn, added an Upload New File (#errorEmptyBtn) button in the Error state, and reset mobileMode on #resetBtn.
-Verification
-Static regex checks confirmed 0 remaining instances of text-[10px], text-[11px], text-slate-500, preserveAspectRatio="none", id="fileInput" with class="hidden", border-rose-500/40, border-cyan-500/40 on #toggleViewBtn, <button> without type=, border-slate-700 on .state-pill, raw innerHTML image interpolation, or <svg> without aria-hidden/z-20 (only animate-pulse hit is inside the prefers-reduced-motion rule).
-Extracted <script> passed node --check with exit code 0.
-
-Let me know if you also want an interactive browser walkthrough across all four states and mobile preview.
-
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChaosCanvas — Neon Future Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --neon-cyan: #00f0ff;
+      --neon-pink: #ff00aa;
+      --bg-void: #05050d;
+    }
+    body {
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(0, 240, 255, 0.12), transparent 35%),
+        radial-gradient(circle at 85% 20%, rgba(255, 0, 170, 0.12), transparent 35%),
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+      color: #e2e8f0;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .neon-card {
+      background: rgba(10, 14, 28, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      box-shadow: 0 0 24px rgba(0, 240, 255, 0.06);
+      backdrop-filter: blur(10px);
+    }
+    .neon-btn-primary {
+      background: linear-gradient(90deg, #00f0ff 0%, #8b5cf6 50%, #ff00aa 100%);
+      color: #05050d;
+      box-shadow: 0 0 25px rgba(0, 240, 255, 0.45), 0 0 40px rgba(255, 0, 170, 0.25);
+      transition: transform 220ms ease, filter 220ms ease, box-shadow 260ms ease;
+    }
+    .neon-btn-primary:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+      box-shadow: 0 0 32px rgba(0, 240, 255, 0.7), 0 0 54px rgba(255, 0, 170, 0.42);
+    }
+    .neon-btn-primary:active {
+      transform: translateY(0);
+    }
+    .neon-btn-primary:focus:not(:focus-visible) {
+      outline: none;
+    }
+    .neon-btn-primary:focus-visible {
+      outline: 2px solid var(--neon-cyan);
       outline-offset: 3px;
       box-shadow: 0 0 0 4px rgba(5, 5, 13, 0.9), 0 0 34px rgba(0, 240, 255, 0.75), 0 0 54px rgba(255, 0, 170, 0.42);
     }
@@ -149,6 +68,9 @@ Let me know if you also want an interactive browser walkthrough across all four 
     .skeleton {
       background: linear-gradient(90deg, rgba(30, 41, 59, 0.6) 25%, rgba(0, 240, 255, 0.18) 50%, rgba(30, 41, 59, 0.6) 75%);
       background-size: 200% 100%;
+      animation: shimmer 1.4s infinite linear;
+    }
+    @keyframes shimmer {
       from { background-position: 200% 0; }
       to { background-position: -200% 0; }
     }
@@ -158,183 +80,318 @@ Let me know if you also want an interactive browser walkthrough across all four 
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+
   <!-- Top Navbar -->
   <header class="sticky top-0 z-30 border-b border-cyan-500/25 bg-[#05050d]/90 backdrop-blur px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-2.5">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-fuchsia-500 flex items-center justify-center font-black text-[#05050d] shadow-lg shadow-cyan-500/30">
       <div aria-hidden="true" class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-fuchsia-500 flex items-center justify-center font-black text-[#05050d] shadow-lg shadow-cyan-500/30">
         CC
       </div>
       <div>
         <div class="flex items-center gap-2">
           <span class="font-bold tracking-wide text-white text-base">ChaosCanvas</span>
-All reported fixes have been applied to index.html (preserving the existing .neon-btn-primary hover/active/focus-visible glow and hero spacing updates that were already in the file). Summary of Changes Keyboard, Focus & Semantics Changed #fileInput from class="hidden" to class="sr-only" and added for="fileInput" + focus-within:ring-2 focus-within:ring-cyan-300 on its . Added type="button" to every . Added role="group" aria-label="Preview UI state" on #stateButtons, aria-pressed syncing on .state-pill and #toggleViewBtn, and aria-label on #resetBtn. Added aria-live="polite" on the dynamic state container, role="status" aria-busy="true" on #state-loading, role="alert" on #state-error, and aria-hidden="true" on decorative emojis (⚡, 🛰️, ⚠️), CC monogram, emerald dot, skeleton placeholders, and heatmap . Upgraded loading status label to and persona card titles to inside elements.… Text truncated, use headings to navigateConversation Log
-You are the Testing Agent for ChaosCanvas-2. Audit index.html for UI/UX bugs, accessibility issues (contrast, keyboard navigation, aria-labels), and edge cases across all four states (empty, loading, success, error). Report any tiny bug you find and the exact one-line fix.
-
-Read-only audit of index.html (312 lines). No files were modified.
-
-1. Critical & High-Impact Bugs
-#	Severity	Line	Bug	Exact One-Line Fix
-1	Critical	index.html	Upload button unreachable by keyboard & screen readers. class="hidden" (display: none) removes #fileInput from tab order and the accessibility tree.	<input id="fileInput" type="file" accept="image/*" class="sr-only" />
-2	High	index.html	Heatmap SVG renders behind uploaded screenshots. #previewContent has z-10 (L163) while the <svg> has no z-index, hiding the overlay behind opaque images.	<svg aria-hidden="true" class="absolute inset-0 z-20 w-full h-full pointer-events-none opacity-80" viewBox="0 0 600 180" preserveAspectRatio="none">
-3	High	index.html	Rage-click stalls loading indefinitely. #heroRunBtn stays enabled during loading; repeated clicks call clearTimeout(loadingTimer) (L253) and restart the 1.1s timer forever.	Add inside runStressTest(): document.getElementById("heroRunBtn").disabled = true; (and restore false in setState() when target !== "loading").
-4	High	index.html	Non-image files accepted & rendered as broken <img>. accept="image/*" is only a picker hint; switching to "All Files" bypasses it and passes .txt/.pdf straight to readAsDataURL().	`if (!file
-5	High	index.html	Mobile Preview: On stays stuck in desktop grid layout. Tailwind sm: (sm:grid-cols-2, sm:flex-row) reads the viewport width, not #workspaceFrame's max-w-[390px], crushing 2-column cards into ~165px strips on desktop.	In <style>, add #workspaceFrame.max-w-\[390px\] .sm\:grid-cols-2 { grid-template-columns: 1fr !important; }
-6	High	index.html	Footer text fails WCAG AA contrast. text-slate-500 on #05050d is 4.27:1 (4.08:1 over the 3% white grid line), below the 4.5:1 minimum for 11px text.	<footer class="border-t border-cyan-500/20 py-4 text-center text-xs text-slate-400"> (7.92:1)
-7	High	index.html	Loading text fails WCAG AA contrast mid-pulse. animate-pulse drops text-cyan-300 to 50% opacity, lowering contrast from 13.38:1 to 4.00:1 on .neon-card.	<span class="text-xs font-semibold text-cyan-300">Scanning layout with 4 AI personas...</span>
-2. Accessibility Audit (Contrast, Keyboard, ARIA, Motion)
-Contrast (WCAG 2.1 AA: 4.5:1 text / 3.0:1 UI boundaries)
-Pass (text): Hero eyebrow/gradient h1 (7.13–13.38:1), body slate-300 (13.07:1), slate-400 labels (7.57–7.65:1), .neon-btn-primary #05050d on #8b5cf6 (4.80:1 midpoint — passes, though tight), persona badges text (8.56–9.95:1).
-Fail (text): Footer text-slate-500 (4.27:1 / 4.08:1 on grid) and pulsing loading span (4.00:1 at trough) — listed above.
-Fail (3:1 non-text UI boundaries):
-Inactive .state-pill border-slate-700 (L105-L107, L261): 1.87:1 → swap border-slate-700 for border-slate-500 (4.08:1).
-#toggleViewBtn border-cyan-500/40 (L67): 2.12:1 → swap for border-cyan-400/60.
-#resetBtn border-rose-500/40 (L70) and #simulateErrorBtn (L91): 1.70:1 → swap for border-rose-400/60 (3.21:1 on .neon-card).
-Decorative borders under 3:1 (non-interactive, minor): Neon Future badge border-fuchsia-400/50 (2.72:1, L62), empty icon box border-cyan-400/40 (2.57:1, L116), severity badge borders HIGH (1.70:1, L182/L196), MED (2.29:1, L189), LOW (2.17:1, L203).
-Keyboard Navigation & Focus
-index.html: Even after changing #fileInput to sr-only, <label> has no visible focus indicator when the inner input is focused.
-One-line fix: add focus-within:ring-2 focus-within:ring-cyan-300 to the <label> class list.
-index.html: Missing explicit for="fileInput" on <label> (implicit works, explicit improves assistive-tech compatibility).
-One-line fix: <label for="fileInput" class="...">.
-index.html, L70, L88, L91, L104-L107, L130, L210, L228: All <button> elements omit type="button" (safe outside a <form>, fragile if wrapped later).
-One-line fix: add type="button" to each <button>.
-ARIA Labels, Roles & Live Regions
-Line	Missing Attribute	Exact One-Line Fix
-L56	CC monogram read aloud as "CC ChaosCanvas"	<div aria-hidden="true" class="w-8 h-8 ...">
-L67	#toggleViewBtn lacks toggle state	<button id="toggleViewBtn" type="button" aria-pressed="false" ...>
-L301	JS never updates aria-pressed on #toggleViewBtn	toggleViewBtn.setAttribute("aria-pressed", String(mobileMode));
-L70	#resetBtn lacks descriptive label	<button id="resetBtn" type="button" aria-label="Reset workspace and clear uploaded screenshot" ...>
-L89	Raw ⚡ emoji read as "High voltage sign"	<span aria-hidden="true">⚡</span> Launch Stress Test
-L103	State pill container lacks group role & label	<div role="group" aria-label="Preview UI state" class="flex flex-wrap gap-1.5" id="stateButtons">
-L104-L107	State pills lack aria-pressed (active state conveyed by color only)	Add aria-pressed="true" on empty, aria-pressed="false" on others
-L259	JS never syncs aria-pressed on .state-pill	btn.setAttribute("aria-pressed", String(active));
-L112	State transitions never announced to screen readers	<section aria-live="polite" class="neon-card rounded-2xl p-5 sm:p-6 min-h-[280px] flex flex-col justify-center">
-L116	Decorative 🛰️ emoji exposed	<div aria-hidden="true" class="w-14 h-14 ...">
-L137	Loading container lacks status semantics	<div id="state-loading" role="status" aria-busy="true" class="hidden space-y-4 py-2">
-L142	Skeleton shimmer boxes not hidden from screen readers	Wrap L142–L148 in <div aria-hidden="true" class="space-y-4">
-L155	Decorative emerald dot	<span aria-hidden="true" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
-L169	Heatmap SVG exposed to screen readers	Add aria-hidden="true" (combined with z-20 fix above)
-L217	Error state lacks role="alert"	<div id="state-error" role="alert" class="hidden text-center space-y-4 py-6">
-L218	Decorative ⚠️ emoji exposed	<div aria-hidden="true" class="w-14 h-14 ...">
-Motion & Forced-Colors Mode
-index.html: .skeleton shimmer ignores prefers-reduced-motion: reduce.
-One-line fix (in <style>): @media (prefers-reduced-motion: reduce) { .skeleton, .animate-pulse { animation: none !important; } }
-index.html: text-transparent bg-clip-text can disappear in Windows Forced Colors / High Contrast Mode.
-One-line fix: add forced-colors:text-[CanvasText] forced-colors:bg-none to the <span>.
-3. Edge Cases Across All Four States
-Empty (#state-empty, L115-L134):
-Same-file re-upload silent no-op (L296): fileInput.value is only cleared on Reset, not after upload; selecting the same file again doesn't fire change. One-line fix: add fileInput.value = ""; at the end of reader.onload.
-No reader.onerror handler (L292-L297): Unreadable/corrupted files fail silently with zero UI feedback. One-line fix: reader.onerror = () => setState("error");
-No file-size guard (L290): Very large images can stall readAsDataURL() and freeze the tab. One-line fix: if (file.size > 10 * 1024 * 1024) { setState("error"); return; }
-Loading (#state-loading, L137-L149):
-Async FileReader race condition (L293): Clicking Reset, Simulate Error State, or a state pill while a large image is still reading doesn't cancel reader; when reader.onload finishes, it yanks the UI back into loading → success. One-line fix: track let activeReader = null; and call if (activeReader) { activeReader.abort(); activeReader = null; } in setState().
-No <h2> heading inside #state-loading: Empty, Success, and Error all have <h2>, Loading has only <span>. One-line fix: change L139 <span> to <h2 class="text-xs font-semibold text-cyan-300">...</h2>.
-Success (#state-success, L152-L214):
-Distorted heatmap circles (L169): preserveAspectRatio="none" stretches circles into flat ovals on desktop and tall ellipses in Mobile Preview. One-line fix: change preserveAspectRatio="none" to preserveAspectRatio="xMidYMid slice".
-Stale uploaded image on "Run Demo Stress Test": After uploading an image, clicking the Empty pill and then "Run Demo Stress Test" still displays the previously uploaded image instead of "Demo Checkout Screen" (only #resetBtn resets previewContent). One-line fix (in #emptyRunBtn listener, L275): reset previewContent.innerHTML to the demo markup before calling runStressTest().
-Generic alt="Uploaded UI" & innerHTML string interpolation (L294): Use document.createElement("img") with img.alt = file.name and previewContent.replaceChildren(img) instead of raw innerHTML.
-Persona headings use <span> instead of <h3> (L181, L188, L195, L202): Breaks screen-reader heading navigation under <h2>. One-line fix: replace <span class="font-bold text-white"> with <h3 class="font-bold text-white">.
-Hardcoded score/insights (L156-L158): Always displays SCORE: 82 / 100 and the same 4 insights regardless of uploaded screenshot (expected for a mock prototype, worth labeling as demo data).
-Error (#state-error, L217-L232):
-Dead-end retry on bad input: Copy tells users "Check your input file and retry" (L224), yet the only button is Retry Scan (L228), which re-runs and shows "Success" with the old/broken preview. One-line fix: add a secondary button beside #retryBtn: <button type="button" onclick="setState('empty')" class="px-5 py-2.5 rounded-xl border border-slate-500 text-slate-200 hover:bg-slate-800 text-xs font-semibold transition">Upload New File</button>.
-Global / State Switcher:
-Semantic hover colors permanently wiped after first click (L261): HTML gives Success hover:border-emerald-400/60 (L106) and Error hover:border-rose-400/60 (L107), but setState() overwrites btn.className on every pill with hover:border-cyan-400/60. One-line fix: preserve each pill's hover class using a lookup map { empty: "hover:border-cyan-400/60", loading: "hover:border-cyan-400/60", success: "hover:border-emerald-400/60", error: "hover:border-rose-400/60" }[btn.dataset.state].
-Mobile Preview: On does nothing on narrow viewports (< 430px): max-w-[390px] has no visual effect when the screen is already ≤ 390px, and #resetBtn doesn't reset mobileMode.
-4. Tiny Bugs Violating ChaosCanvas's Own 4 Personas
-78-Yr Accessibility Advocate ("secondary label font size above 12px"): 8 labels sit below 12px — L62 (text-[10px]), L80 (text-[11px]), L140 (text-[11px]), L158 (text-[11px]), L182/L189/L196/L203 (text-[10px]), L238 (text-[11px]). One-line fix per label: replace text-[10px] / text-[11px] with text-xs (or text-[13px] to strictly exceed 12px).
-Colorblind User ("never rely on hue alone"): Active vs inactive .state-pill (L104-L107) shares identical font-semibold weight and differs only by cyan vs slate border/fill. One-line fix (in L260): add underline underline-offset-4 (or ring-1 ring-cyan-300 font-bold) to the active pill class string.
-Rage-Clicking Gamer ("loading lock immediately on click"): #heroRunBtn has no disabled/busy lock — covered in Critical/High bug #3 above.
-Distracted Commuter ("thumb-friendly full-width buttons"): #retryBtn (L228) and #runAgainBtn (L210) aren't full-width on mobile, and header/pill buttons are ~26–30px tall (below 44px touch targets). One-line fix: add w-full sm:w-auto min-h-[44px] to #retryBtn and #runAgainBtn, and min-h-[36px] / py-2 to .state-pill, #toggleViewBtn, and #resetBtn.
-
-If you'd like, I can apply all of these fixes directly to index.html.
-
-Follow-up verification of the remaining proposed contrast fixes (all pass WCAG 2.1 AA):
-
-Footer text-slate-400: 7.92:1 on #05050d (7.57:1 over the 3% grid tint)
-Loading text-cyan-300 (without animate-pulse): 13.38:1 on .neon-card
-Inactive .state-pill border-slate-500: 4.08:1 on .neon-card
-#toggleViewBtn border-cyan-400/60: 4.43:1 on #05050d
-#resetBtn border-rose-400/60: 3.24:1 on #05050d
-#simulateErrorBtn border-rose-400/60: 3.21:1 on .neon-card
-Badge borders at /60 opacity: Neon Future border-fuchsia-400/60 3.48:1, HIGH border-rose-400/60 3.21:1, MED border-amber-400/60 4.69:1, LOW border-cyan-400/60 4.43:1
-yes apply lall of these fixes directyto html.index 
-
-All reported fixes have been applied to index.html (preserving the existing .neon-btn-primary hover/active/focus-visible glow and hero spacing updates that were already in the file).
-
-Summary of Changes
-
-Keyboard, Focus & Semantics
-
-Changed #fileInput from class="hidden" to class="sr-only" and added for="fileInput" + focus-within:ring-2 focus-within:ring-cyan-300 on its <label>.
-Added type="button" to every <button>.
-Added role="group" aria-label="Preview UI state" on #stateButtons, aria-pressed syncing on .state-pill and #toggleViewBtn, and aria-label on #resetBtn.
-Added aria-live="polite" on the dynamic state container, role="status" aria-busy="true" on #state-loading, role="alert" on #state-error, and aria-hidden="true" on decorative emojis (⚡, 🛰️, ⚠️), CC monogram, emerald dot, skeleton placeholders, and heatmap <svg>.
-Upgraded loading status label to <h2> and persona card titles to <h3> inside <article> elements.
-Added @media (prefers-reduced-motion: reduce) for .skeleton/.animate-pulse, .neon-btn-primary:disabled styles, and forced-colors fallback on the gradient hero <span>.
-
-Contrast, Typography & Touch Targets
-
-Footer updated from text-[11px] text-slate-500 (4.27:1) to text-xs text-slate-400 (7.92:1 on #05050d).
-Removed animate-pulse from the loading status heading so it stays at 13.38:1.
-Upgraded all text-[10px] / text-[11px] labels to text-xs.
-Raised UI border contrast: inactive .state-pill to border-slate-500 (4.08:1), #toggleViewBtn to border-cyan-400/60 (4.43:1), #resetBtn (3.24:1) / #simulateErrorBtn (3.21:1) to border-rose-400/60, and badge borders to /60 opacity (3.21–4.69:1).
-Added non-color active indicator (font-bold ring-1 ring-cyan-300 underline underline-offset-4) on the active state pill.
-Increased tap targets (min-h-[36px] on header/pill buttons; w-full sm:w-auto min-h-[44px] on #emptyRunBtn, #runAgainBtn, #errorEmptyBtn, #retryBtn).
-
-State, Layout & File-Handling Fixes
-
-Layered heatmap <svg> above uploaded screenshots with z-20 and switched preserveAspectRatio from "none" to "xMidYMid slice".
-Added #workspaceFrame.max-w-\[390px\] CSS overrides so Mobile Preview: On actually stacks sm:grid-cols-2 grids, sm:flex-row rows, and sm:w-auto buttons into single-column mobile layout.
-Locked #heroRunBtn (disabled = true, aria-busy="true", "Scanning..." label) during loading to prevent rage-click stalls, and restored it cleanly in setState().
-Added pillHoverClasses lookup so Success and Error pills keep their emerald/rose hover borders across clicks.
-Hardened #fileInput upload: MIME check (image/*), 10 MB size guard, activeReader.abort() race-condition protection, reader.onerror handler, safe createElement("img") + replaceChildren(img) with img.alt = file.name, and clearing fileInput.value = "" after load to allow same-file re-upload.
-Reset previewContent back to "Demo Checkout Screen" on #emptyRunBtn, added an Upload New File (#errorEmptyBtn) button in the Error state, and reset mobileMode on #resetBtn.
-Verification
-Static regex checks confirmed 0 remaining instances of text-[10px], text-[11px], text-slate-500, preserveAspectRatio="none", id="fileInput" with class="hidden", border-rose-500/40, border-cyan-500/40 on #toggleViewBtn, <button> without type=, border-slate-700 on .state-pill, raw innerHTML image interpolation, or <svg> without aria-hidden/z-20 (only animate-pulse hit is inside the prefers-reduced-motion rule).
-Extracted <script> passed node --check with exit code 0.
-
-Let me know if you also want an interactive browser walkthrough across all four states and mobile preview.
-
-<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-      outline-offset: 3px;
-      box-shadow: 0 0 0 4px rgba(5, 5, 13, 0.9), 0 0 34px rgba(0, 240, 255, 0.75), 0 0 54px rgba(255, 0, 170, 0.42);
-    }
-    .neon-btn-primary:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
-      filter: none;
-      transform: none;
-    }
-    #workspaceFrame.max-w-\[390px\] .sm\:grid-cols-2 {
-      grid-template-columns: 1fr !important;
-    }
-    #workspaceFrame.max-w-\[390px\] .sm\:flex-row {
-      flex-direction: column !important;
-    }
-    #workspaceFrame.max-w-\[390px\] .sm\:w-auto {
-      width: 100% !important;
-    }
-    .skeleton {
-      background: linear-gradient(90deg, rgba(30, 41, 59, 0.6) 25%, rgba(0, 240, 255, 0.18) 50%, rgba(30, 41, 59, 0.6) 75%);
-      background-size: 200% 100%;
-      from { background-position: 200% 0; }
-      to { background-position: -200% 0; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .skeleton, .animate-pulse { animation: none !important; }
-    }
-  </style>
-</head>
-<body class="min-h-screen flex flex-col">
-  <!-- Top Navbar -->
-  <header class="sticky top-0 z-30 border-b border-cyan-500/25 bg-[#05050d]/90 backdrop-blur px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-fuchsia-500 flex items-center justify-center font-black text-[#05050d] shadow-lg shadow-cyan-500/30">
-      <div aria-hidden="true" class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-fuchsia-500 flex items-center justify-center font-black text-[#05050d] shadow-lg shadow-cyan-500/30">
-        CC
+          <span class="text-xs uppercase tracking-widest px-2 py-0.5 rounded-full border border-fuchsia-400/60 text-fuchsia-300 bg-fuchsia-500/10">Neon Future</span>
+        </div>
       </div>
-      <div>
-        <div class="flex items-center gap-2">
-          <span class="font-bold tracking-wide text-white text-base">ChaosCanvas</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button id="toggleViewBtn" type="button" aria-pressed="false" class="px-3 py-2 min-h-[36px] text-xs rounded-lg border border-cyan-400/60 text-cyan-200 hover:bg-cyan-500/10 transition">
+        Mobile Preview: Off
+      </button>
+      <button id="resetBtn" type="button" aria-label="Reset workspace and clear uploaded screenshot" class="px-3 py-2 min-h-[36px] text-xs rounded-lg border border-rose-400/60 text-rose-300 hover:bg-rose-500/10 transition">
+        Reset
+      </button>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- Landing Hero (1-Sentence Explanation + Primary CTA) -->
+    <section class="neon-card rounded-2xl p-5 sm:p-8 text-center space-y-3.5 sm:space-y-4">
+      <p class="text-xs uppercase tracking-[0.25em] text-cyan-300 font-semibold">AI UI/UX Stress Tester</p>
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white">
+        Break Your UI <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-violet-400 to-fuchsia-400 forced-colors:text-[CanvasText] forced-colors:bg-none">Before Users Do</span>
+      </h1>
+      <p class="max-w-2xl mx-auto text-sm sm:text-base text-slate-300">
+        ChaosCanvas unleashes four adversarial AI personas on your UI screenshot or code to catch accessibility, contrast, and interaction flaws before you ship.
+      </p>
+      <div class="pt-3 sm:pt-2 flex flex-col sm:flex-row items-center justify-center gap-3.5 sm:gap-3">
+        <button id="heroRunBtn" type="button" class="neon-btn-primary w-full sm:w-auto min-h-[48px] px-5 sm:px-8 py-3.5 rounded-xl font-black text-sm sm:text-base tracking-wide cursor-pointer">
+          <span aria-hidden="true">⚡</span> Launch Stress Test
+        </button>
+        <button id="simulateErrorBtn" type="button" class="w-full sm:w-auto min-h-[44px] px-5 py-3 sm:py-3.5 rounded-xl border border-rose-400/60 text-rose-300 hover:bg-rose-500/10 text-xs sm:text-sm font-semibold transition">
+          Simulate Error State
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Workspace -->
+    <div id="workspaceFrame" class="mx-auto w-full transition-all duration-300 space-y-5">
+
+      <!-- State Switcher Bar (Beyond the Happy Path) -->
+      <div class="flex flex-wrap items-center justify-between gap-2 neon-card rounded-xl px-4 py-2.5">
+        <span class="text-xs text-slate-400 font-medium">Preview UI State:</span>
+        <div role="group" aria-label="Preview UI state" class="flex flex-wrap gap-1.5" id="stateButtons">
+          <button type="button" aria-pressed="true" data-state="empty" class="state-pill px-3 py-2 min-h-[36px] rounded-full text-xs font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-300 underline underline-offset-4">Empty</button>
+          <button type="button" aria-pressed="false" data-state="loading" class="state-pill px-3 py-2 min-h-[36px] rounded-full text-xs font-semibold border border-slate-500 text-slate-300 hover:border-cyan-400/60">Loading</button>
+          <button type="button" aria-pressed="false" data-state="success" class="state-pill px-3 py-2 min-h-[36px] rounded-full text-xs font-semibold border border-slate-500 text-slate-300 hover:border-emerald-400/60">Success</button>
+          <button type="button" aria-pressed="false" data-state="error" class="state-pill px-3 py-2 min-h-[36px] rounded-full text-xs font-semibold border border-slate-500 text-slate-300 hover:border-rose-400/60">Error</button>
+        </div>
+      </div>
+
+      <!-- Dynamic State Container -->
+      <section aria-live="polite" class="neon-card rounded-2xl p-5 sm:p-6 min-h-[280px] flex flex-col justify-center">
+
+        <!-- 1. EMPTY STATE -->
+        <div id="state-empty" class="text-center space-y-4 py-6">
+          <div aria-hidden="true" class="w-14 h-14 mx-auto rounded-2xl border border-cyan-400/40 bg-cyan-500/10 flex items-center justify-center text-2xl">
+            🛰️
+          </div>
+          <div class="space-y-1">
+            <h2 class="text-lg font-bold text-white">No UI loaded yet</h2>
+            <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
+              Upload a screenshot or run a quick demo scan to see how all 4 adversarial personas react to your screen.
+            </p>
+          </div>
+          <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+            <label for="fileInput" class="w-full sm:w-auto cursor-pointer px-4 py-2.5 min-h-[44px] flex items-center justify-center rounded-xl border border-cyan-400/60 text-cyan-200 hover:bg-cyan-500/10 focus-within:ring-2 focus-within:ring-cyan-300 text-xs font-semibold transition">
+              Upload Screenshot
+              <input id="fileInput" type="file" accept="image/*" class="sr-only" />
+            </label>
+            <button id="emptyRunBtn" type="button" class="neon-btn-primary w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-xl text-xs font-black transition">
+              Run Demo Stress Test
+            </button>
+          </div>
+        </div>
+
+        <!-- 2. LOADING STATE -->
+        <div id="state-loading" role="status" aria-busy="true" class="hidden space-y-4 py-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold text-cyan-300">Scanning layout with 4 AI personas...</h2>
+            <span class="text-xs text-slate-400 font-mono">ANALYZING</span>
+          </div>
+          <div aria-hidden="true" class="space-y-4">
+            <div class="skeleton h-28 w-full rounded-xl"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="skeleton h-20 rounded-xl"></div>
+              <div class="skeleton h-20 rounded-xl"></div>
+              <div class="skeleton h-20 rounded-xl"></div>
+              <div class="skeleton h-20 rounded-xl"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. SUCCESS STATE -->
+        <div id="state-success" class="hidden space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/30 pb-3">
+            <div class="flex items-center gap-2">
+              <span aria-hidden="true" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
+              <h2 class="text-sm sm:text-base font-bold text-emerald-300">Stress Test Complete — 4 Insights Found</h2>
+            </div>
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/60 text-emerald-300 font-mono">SCORE: 82 / 100</span>
+          </div>
+
+          <!-- Heatmap Preview -->
+          <div id="previewBox" class="relative rounded-xl border border-cyan-500/30 bg-[#070b18] p-4 min-h-[150px] flex items-center justify-center overflow-hidden">
+            <div id="previewContent" class="text-center space-y-2 z-10">
+              <p class="text-xs text-slate-400 uppercase tracking-widest">Scanned Target</p>
+              <div class="inline-block px-5 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-semibold text-sm">
+                Demo Checkout Screen
+              </div>
+            </div>
+            <svg aria-hidden="true" class="absolute inset-0 z-20 w-full h-full pointer-events-none opacity-80" viewBox="0 0 600 180" preserveAspectRatio="xMidYMid slice">
+              <circle cx="150" cy="85" r="36" fill="rgba(255,0,170,0.28)" />
+              <circle cx="320" cy="95" r="42" fill="rgba(0,240,255,0.25)" />
+              <circle cx="480" cy="70" r="28" fill="rgba(168,85,247,0.3)" />
+              <polyline points="150,85 240,60 320,95 480,70" fill="none" stroke="#00f0ff" stroke-width="2" stroke-dasharray="5 4" />
+            </svg>
+          </div>
+
+          <!-- 4 Adversarial Persona Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <article class="bg-[#070b18] border border-fuchsia-500/35 rounded-xl p-3.5 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-white">78-Yr Accessibility Advocate</h3>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/60">HIGH</span>
+              </div>
+              <p class="text-slate-300">Increase secondary label font size above 12px for low-vision readability on mobile screens.</p>
+            </article>
+            <article class="bg-[#070b18] border border-cyan-500/35 rounded-xl p-3.5 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-white">Colorblind User</h3>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/60">MED</span>
+              </div>
+              <p class="text-slate-300">Pair status colors with clear icons and text labels so alerts never rely on hue alone.</p>
+            </article>
+            <article class="bg-[#070b18] border border-fuchsia-500/35 rounded-xl p-3.5 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-white">Rage-Clicking Gamer</h3>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/60">HIGH</span>
+              </div>
+              <p class="text-slate-300">Primary button should show a loading lock immediately on click to prevent duplicate runs.</p>
+            </article>
+            <article class="bg-[#070b18] border border-cyan-500/35 rounded-xl p-3.5 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-white">Distracted Commuter</h3>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/60">LOW</span>
+              </div>
+              <p class="text-slate-300">Thumb-friendly full-width buttons make one-handed mobile testing effortless.</p>
+            </article>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+            <button id="runAgainBtn" type="button" class="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl border border-cyan-400/60 text-cyan-200 hover:bg-cyan-500/10 text-xs font-semibold transition">
+              Run Another Scan
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. ERROR STATE -->
+        <div id="state-error" role="alert" class="hidden text-center space-y-4 py-6">
+          <div aria-hidden="true" class="w-14 h-14 mx-auto rounded-2xl border border-rose-500/50 bg-rose-500/10 flex items-center justify-center text-2xl">
+            ⚠️
+          </div>
+          <div class="space-y-1">
+            <h2 class="text-lg font-bold text-rose-300">Could not analyze this screen</h2>
+            <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
+              The stress-test engine timed out before finishing the persona scan. Check your input file and retry.
+            </p>
+          </div>
+          <div class="pt-1 flex flex-col sm:flex-row justify-center gap-3">
+            <button id="errorEmptyBtn" type="button" class="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-xl border border-slate-500 text-slate-200 hover:bg-slate-800 text-xs font-semibold transition">
+              Upload New File
+            </button>
+            <button id="retryBtn" type="button" class="neon-btn-primary w-full sm:w-auto px-6 py-2.5 min-h-[44px] rounded-xl text-xs font-black transition">
+              Retry Scan
+            </button>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <footer class="border-t border-cyan-500/20 py-4 text-center text-xs text-slate-400">
+    ChaosCanvas • Neon Future Edition • Mobile Responsive
+  </footer>
+
+  <script>
+    const states = ["empty", "loading", "success", "error"];
+    const pillHoverClasses = {
+      empty: "hover:border-cyan-400/60",
+      loading: "hover:border-cyan-400/60",
+      success: "hover:border-emerald-400/60",
+      error: "hover:border-rose-400/60"
+    };
+    const defaultPreviewHTML = `
+      <p class="text-xs text-slate-400 uppercase tracking-widest">Scanned Target</p>
+      <div class="inline-block px-5 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white font-semibold text-sm">
+        Demo Checkout Screen
+      </div>`;
+    const workspaceFrame = document.getElementById("workspaceFrame");
+    const toggleViewBtn = document.getElementById("toggleViewBtn");
+    const heroRunBtn = document.getElementById("heroRunBtn");
+    const previewContent = document.getElementById("previewContent");
+    const fileInput = document.getElementById("fileInput");
+
+    let mobileMode = false;
+    let loadingTimer = null;
+    let activeReader = null;
+
+    function applyMobileMode(enabled) {
+      mobileMode = enabled;
+      workspaceFrame.classList.toggle("max-w-[390px]", mobileMode);
+      toggleViewBtn.textContent = mobileMode ? "Mobile Preview: On" : "Mobile Preview: Off";
+      toggleViewBtn.setAttribute("aria-pressed", String(mobileMode));
+    }
+
+    function setState(target) {
+      clearTimeout(loadingTimer);
+      loadingTimer = null;
+      if (activeReader) {
+        activeReader.abort();
+        activeReader = null;
+      }
+      states.forEach((s) => {
+        document.getElementById(`state-${s}`).classList.toggle("hidden", s !== target);
+      });
+      document.querySelectorAll(".state-pill").forEach((btn) => {
+        const active = btn.dataset.state === target;
+        btn.setAttribute("aria-pressed", String(active));
+        btn.className = active
+          ? "state-pill px-3 py-2 min-h-[36px] rounded-full text-xs font-bold border border-cyan-400 bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-300 underline underline-offset-4"
+          : `state-pill px-3 py-2 min-h-[36px] rounded-full text-xs font-semibold border border-slate-500 text-slate-300 ${pillHoverClasses[btn.dataset.state]}`;
+      });
+      const isLoading = target === "loading";
+      heroRunBtn.disabled = isLoading;
+      heroRunBtn.setAttribute("aria-busy", String(isLoading));
+      heroRunBtn.innerHTML = isLoading
+        ? "Scanning..."
+        : '<span aria-hidden="true">⚡</span> Launch Stress Test';
+    }
+
+    function runStressTest() {
+      if (heroRunBtn.disabled) return;
+      setState("loading");
+      loadingTimer = setTimeout(() => setState("success"), 1100);
+    }
+
+    document.querySelectorAll(".state-pill").forEach((btn) => {
+      btn.addEventListener("click", () => setState(btn.dataset.state));
+    });
+
+    heroRunBtn.addEventListener("click", runStressTest);
+    document.getElementById("emptyRunBtn").addEventListener("click", () => {
+      previewContent.innerHTML = defaultPreviewHTML;
+      runStressTest();
+    });
+    document.getElementById("runAgainBtn").addEventListener("click", runStressTest);
+    document.getElementById("retryBtn").addEventListener("click", runStressTest);
+    document.getElementById("errorEmptyBtn").addEventListener("click", () => setState("empty"));
+    document.getElementById("simulateErrorBtn").addEventListener("click", () => setState("error"));
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      fileInput.value = "";
+      previewContent.innerHTML = defaultPreviewHTML;
+      applyMobileMode(false);
+      setState("empty");
+    });
+
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024) {
+        fileInput.value = "";
+        setState("error");
+        return;
+      }
+      if (activeReader) {
+        activeReader.abort();
+      }
+      const reader = new FileReader();
+      activeReader = reader;
+      reader.onload = (ev) => {
+        if (activeReader !== reader) return;
+        activeReader = null;
+        const img = document.createElement("img");
+        img.src = ev.target.result;
+        img.alt = file.name || "Uploaded UI screenshot";
+        img.className = "max-h-40 rounded-lg border border-cyan-500/40 object-contain mx-auto";
+        previewContent.replaceChildren(img);
+        fileInput.value = "";
+        runStressTest();
+      };
+      reader.onerror = () => {
+        if (activeReader !== reader) return;
+        activeReader = null;
+        fileInput.value = "";
+        setState("error");
+      };
+      reader.readAsDataURL(file);
+    });
+
+    toggleViewBtn.addEventListener("click", () => {
+      applyMobileMode(!mobileMode);
+    });
+  </script>
+</body>
+</html>
