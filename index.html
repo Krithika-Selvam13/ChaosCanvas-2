@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChaosCanvas — AI UI/UX Stress Tester</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #0b0f19; color: #e2e8f0; }
+    .gaze-path { stroke-dasharray: 6 4; animation: dash 12s linear infinite; }
+    @keyframes dash { to { stroke-dashoffset: -100; } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="border-b border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-slate-950/80">
+    <div>
+      <h1 class="text-lg font-bold text-indigo-400">ChaosCanvas</h1>
+      <p class="text-xs text-slate-400">Autonomous Multi-Agent UI/UX Stress Tester</p>
+    </div>
+    <div class="flex gap-2">
+      <button id="toggleOverlayBtn" class="px-3 py-1.5 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700">Toggle Heatmap</button>
+      <button id="resetBtn" class="px-3 py-1.5 text-xs rounded-lg bg-rose-600/20 text-rose-300 hover:bg-rose-600/30 border border-rose-500/40">Reset</button>
+    </div>
+  </header>
+
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4">
+    <!-- Left Sidebar -->
+    <section class="lg:col-span-4 space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+        <h2 class="text-sm font-semibold text-slate-200">1. Upload UI or Paste Code</h2>
+        <input id="imageInput" type="file" accept="image/*" class="block w-full text-xs text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:text-white hover:file:bg-indigo-500" />
+        <textarea id="codeInput" rows="5" placeholder="Or paste HTML / Tailwind snippet here..." class="w-full rounded-lg bg-slate-950 border border-slate-800 p-2.5 text-xs font-mono text-slate-200 focus:outline-none focus:border-indigo-500"></textarea>
+        <button id="runBtn" class="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-semibold text-sm transition">Run Stress Test</button>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-200">History</h2>
+          <span id="historyCount" class="text-[11px] text-slate-400">0 runs</span>
+        </div>
+        <ul id="historyList" class="space-y-1.5 max-h-48 overflow-y-auto text-xs text-slate-300">
+          <li class="text-slate-500 italic">No stress tests run yet.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Main Canvas & Feedback -->
+    <section class="lg:col-span-8 space-y-4">
+      <div class="relative bg-slate-900 border border-slate-800 rounded-xl p-4 min-h-[260px] flex items-center justify-center overflow-hidden">
+        <div id="previewArea" class="w-full h-full flex items-center justify-center text-slate-500 text-sm">
+          Upload a screenshot or paste HTML/Tailwind code, then click <strong class="mx-1 text-slate-300">Run Stress Test</strong>.
+        </div>
+        <svg id="overlaySvg" class="hidden absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 600 300" preserveAspectRatio="none">
+          <circle cx="140" cy="90" r="38" fill="rgba(244,63,94,0.35)" />
+          <circle cx="380" cy="180" r="46" fill="rgba(245,158,11,0.30)" />
+          <circle cx="490" cy="75" r="28" fill="rgba(99,102,241,0.35)" />
+          <polyline class="gaze-path" points="140,90 260,120 380,180 490,75" fill="none" stroke="#38bdf8" stroke-width="2.5" />
+          <circle cx="140" cy="90" r="5" fill="#38bdf8" />
+          <circle cx="380" cy="180" r="5" fill="#38bdf8" />
+          <circle cx="490" cy="75" r="5" fill="#38bdf8" />
+        </svg>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <h2 class="text-sm font-semibold text-slate-200 mb-3">Adversarial Persona Feedback</h2>
+        <div id="feedbackGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <p class="text-slate-500 col-span-full">Run a stress test to generate feedback from the 4 AI personas.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const personas = [
+      { name: "78-Year-Old Accessibility Advocate", severity: "HIGH", color: "rose", note: "Body text contrast and button hit-areas are too tight for low-vision users. Increase font size to at least 16px and add clear focus rings." },
+      { name: "Colorblind User (Deuteranopia)", severity: "MEDIUM", color: "amber", note: "Status indicators rely solely on red/green hue differences. Pair colors with icons or text labels." },
+      { name: "Rage-Clicking Gamer", severity: "HIGH", color: "rose", note: "Primary CTA lacks disabled/loading state—rapid double clicks could trigger duplicate submissions." },
+      { name: "Distracted Commuter (Mobile)", severity: "LOW", color: "indigo", note: "Secondary actions crowd the top bar on narrow viewports. Keep the primary action thumb-accessible." }
+    ];
+
+    const imageInput = document.getElementById("imageInput");
+    const codeInput = document.getElementById("codeInput");
+    const previewArea = document.getElementById("previewArea");
+    const overlaySvg = document.getElementById("overlaySvg");
+    const feedbackGrid = document.getElementById("feedbackGrid");
+    const historyList = document.getElementById("historyList");
+    const historyCount = document.getElementById("historyCount");
+
+    let currentLabel = "Sample UI";
+    let uploadedDataUrl = null;
+    let history = JSON.parse(localStorage.getItem("chaosCanvasHistory") || "[]");
+
+    function renderHistory() {
+      historyCount.textContent = `${history.length} run${history.length === 1 ? "" : "s"}`;
+      if (!history.length) {
+        historyList.innerHTML = '<li class="text-slate-500 italic">No stress tests run yet.</li>';
+        return;
+      }
+      historyList.innerHTML = history.map((item, idx) => `
+        <li class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5">
+          <span class="truncate">${item.label}</span>
+          <span class="text-[10px] text-slate-500 shrink-0 ml-2">${item.time}</span>
+        </li>
+      `).join("");
+    }
+
+    function renderFeedback() {
+      const badgeMap = {
+        rose: "bg-rose-500/20 text-rose-300 border-rose-500/40",
+        amber: "bg-amber-500/20 text-amber-300 border-amber-500/40",
+        indigo: "bg-indigo-500/20 text-indigo-300 border-indigo-500/40"
+      };
+      feedbackGrid.innerHTML = personas.map(p => `
+        <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-slate-200">${p.name}</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full border ${badgeMap[p.color]}">${p.severity}</span>
+          </div>
+          <p class="text-slate-400 leading-relaxed">${p.note}</p>
+        </div>
+      `).join("");
+    }
+
+    imageInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      currentLabel = file.name;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        uploadedDataUrl = ev.target.result;
+        previewArea.innerHTML = `<img src="${uploadedDataUrl}" alt="UI Preview" class="max-h-64 rounded-lg object-contain" />`;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById("runBtn").addEventListener("click", () => {
+      const code = codeInput.value.trim();
+      if (!uploadedDataUrl && code) {
+        currentLabel = "HTML Snippet";
+        previewArea.innerHTML = `<div class="w-full p-4 bg-white text-slate-900 rounded-lg overflow-auto max-h-64">${code}</div>`;
+      } else if (!uploadedDataUrl && !code) {
+        currentLabel = "Demo Landing UI";
+        previewArea.innerHTML = `<div class="w-full max-w-md bg-slate-950 border border-slate-700 rounded-xl p-5 text-center space-y-3"><h3 class="text-base font-bold text-white">Demo Checkout Card</h3><p class="text-xs text-slate-400">Simulated preview for stress testing.</p><button class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Pay Now</button></div>`;
+      }
+      overlaySvg.classList.remove("hidden");
+      renderFeedback();
+      history.unshift({ label: currentLabel, time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+      history = history.slice(0, 10);
+      localStorage.setItem("chaosCanvasHistory", JSON.stringify(history));
+      renderHistory();
+    });
+
+    document.getElementById("toggleOverlayBtn").addEventListener("click", () => {
+      overlaySvg.classList.toggle("hidden");
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      imageInput.value = "";
+      codeInput.value = "";
+      uploadedDataUrl = null;
+      overlaySvg.classList.add("hidden");
+      previewArea.innerHTML = 'Upload a screenshot or paste HTML/Tailwind code, then click <strong class="mx-1 text-slate-300">Run Stress Test</strong>.';
+      feedbackGrid.innerHTML = '<p class="text-slate-500 col-span-full">Run a stress test to generate feedback from the 4 AI personas.</p>';
+    });
+
+    renderHistory();
+  </script>
+</body>
+</html>
