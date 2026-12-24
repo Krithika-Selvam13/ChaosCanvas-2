@@ -1,38 +1,83 @@
-Conversation Log
-You are the Documentation Agent for ChaosCanvas-2. Write a clean, concise README.md covering: a one-sentence pitch, the Neon Future theme, the 4 adversarial AI personas (78-Yr Accessibility Advocate, Rage-Clicking Gamer, Colorblind User, Distracted Commuter), the 4 UI states (empty, loading, success, error), and how to run index.html locally.
-
-Checking the contents of the workspace before drafting README.md.
-
-I created README.md based directly on index.html. It covers:
-
-One-sentence pitch (plus a brief note that the current app is a client-side static prototype using FileReader and simulated scans).
-Neon Future theme (dark void #05050d grid backdrop, cyan/violet/pink accents, glassmorphic .neon-card surfaces, glowing CTAs, shimmer loaders, Tailwind CDN, and the 390px Mobile Preview toggle).
-All 4 adversarial AI personas with their exact severity badges and insights: 78-Yr Accessibility Advocate (HIGH), Rage-Clicking Gamer (HIGH), Colorblind User (MED), and Distracted Commuter (LOW).
-All 4 UI states (empty, loading, success, error), their DOM sections, triggers, and interactive state-switcher pills.
-Local run instructions for opening index.html directly (Windows/macOS/Linux) or serving it with python -m http.server 8000.
 # ChaosCanvas-2
-ChaosCanvas-2 unleashes four adversarial AI personas on your UI screenshot or code to catch accessibility, contrast, and interaction flaws before you ship.
-> **Note:** This repository is a self-contained static prototype ([index.html](./index.html)). Screenshot uploads stay in the browser via `FileReader`, and stress-test scans run as a client-side simulation.
-## Neon Future Theme
-Built with Tailwind CSS (via CDN) and custom CSS in `index.html`, the **Neon Future** UI pairs high-contrast legibility with a dark sci-fi palette:
-- **Backdrop:** Deep void (`#05050d`) layered with a subtle `32px` grid and radial cyan/magenta glows.
-- **Accents:** Neon cyan (`#00f0ff`), violet (`#8b5cf6`), and neon pink (`#ff00aa`) gradients for CTAs and active states.
-- **Surfaces & Motion:** Glassmorphic cards (`.neon-card` with blur and cyan border glow), glowing primary buttons (`.neon-btn-primary`), and shimmer skeleton loaders.
-- **Responsive Preview:** Includes a **Mobile Preview** header toggle that constrains the workspace to `390px` width.
-## Adversarial AI Personas
-Each scan evaluates the target screen through four persona lenses, displayed with severity badges in the **Success** state:
-| Persona | Severity | Sample Insight |
-| :--- | :--- | :--- |
-| **78-Yr Accessibility Advocate** | `HIGH` | Increase secondary label font size above `12px` for low-vision readability on mobile screens. |
-| **Rage-Clicking Gamer** | `HIGH` | Primary button should show a loading lock immediately on click to prevent duplicate runs. |
-| **Colorblind User** | `MED` | Pair status colors with clear icons and text labels so alerts never rely on hue alone. |
-| **Distracted Commuter** | `LOW` | Thumb-friendly full-width buttons make one-handed mobile testing effortless. |
-## UI States
-You can jump between all four states anytime using the **Preview UI State** pill bar, or trigger them through the page controls:
-1. **Empty** (`#state-empty`) — Prompts you with **No UI loaded yet**, offering **Upload Screenshot** and **Run Demo Stress Test** actions.
-2. **Loading** (`#state-loading`) — Shows a pulsing `ANALYZING` status above shimmering skeleton placeholders for the preview and four persona cards (simulated `1.1s` delay).
-3. **Success** (`#state-success`) — Displays `SCORE: 82 / 100`, the scanned target (demo checkout screen or uploaded image) overlaid with an SVG heatmap/gaze-path, the four persona insight cards, and **Run Another Scan**.
-4. **Error** (`#state-error`) — Displays **Could not analyze this screen** for simulated timeouts with a **Retry Scan** button (also reachable via **Simulate Error State**).
-## Run Locally
-No build step or package installation is required (an internet connection is needed for the Tailwind CSS CDN).
-### Option 1: Open directly
+
+**Deterministic client-side UI/UX stress, polish & accessibility testing studio.**
+Zero backend · zero API keys · screenshots never leave your browser.
+
+Live: https://chaoscanvas-2.vercel.app/
+
+Built by S Krithika (B.E. CSE, RVCE Bengaluru).
+
+---
+
+## What it does
+
+Drop, paste or upload a UI screenshot — or press **Demo audit** — and inspect it with exact pixel math instead of guesses.
+
+| Area | Features |
+|---|---|
+| **Inspect** | Pixel eyedropper → WCAG 2.1 contrast ratio with AA/AAA badges and the nearest passing HEX · 4–8× loupe with live HEX · dominant 6-colour palette · N×N contrast matrix · 60-30-10 balance score |
+| **Vision** | Protanopia, deuteranopia, tritanopia, achromatopsia (SVG `feColorMatrix`), low-vision blur, sunlight glare · adjustable squint test · grayscale value-check |
+| **Layout** | 4px / 8px / 12-column grids · thumb-zone reach overlay · rule of thirds · golden-ratio spiral · Sobel edge-density clutter heatmap · desktop / tablet / mobile frames with orientation flip |
+| **Diff** | Before/After wipe slider · neon-magenta pixel-diff with adjustable threshold and % changed |
+| **Pins** | Numbered bug pins tagged by persona (Visual, Motor, Cognitive, Keyboard-only) and severity, saved in `localStorage` |
+| **Code** | HTML snippet auditor: missing `alt`, unlabeled inputs, icon-only buttons without names, `button` without `type`, clickable `div`s, positive `tabindex`, missing/zoom-blocking viewport meta, missing `lang` |
+| **Export** | CSS `:root` tokens and Tailwind config from the palette (with WCAG-fixed text shades) · Markdown audit report (copy or download `.md`) · Print / PDF of the report · shareable snapshot link (state encoded in the URL hash) |
+
+The site has two views, switched from the tabs in the top bar:
+
+- **Overview** (`/` or `/#home`) — the scroll-driven landing page.
+- **Studio** (`/#studio`) — the full testing studio on its own page. Every "Open studio", "Show more" and "Demo audit" button opens it, the browser Back button returns to Overview, and `#studio` links open the studio directly. Shared snapshot links (`#audit-…`) open in the studio too.
+
+Press **Ctrl/⌘ + K** anywhere for the command palette (it also has "Go to Studio" / "Go to Overview").
+
+## Visual effects
+
+- **Magic Rings** — glowing rings behind the hero (pulse outward, swell toward the cursor, flare on click) and rippling out from the lens in the ending scene. WebGL2.
+- **Metallic Paint** — liquid chrome flowing over the ChaosCanvas logo in the top bar; tilts with the cursor. WebGL2.
+- **Split Text** — the CHAOSCANVAS title rises in letter by letter on load; section titles do the same when they scroll into view.
+
+All three are vanilla-JS ports of [React Bits](https://reactbits.dev) components (see `THIRD_PARTY_NOTICES.md`). Without WebGL2 the plain logo and the static rings show instead; with *reduced motion* turned on, titles appear without animating.
+
+## Project structure
+
+```
+index.html      markup: Overview view (scroll-driven landing) + Studio view
+css/style.css   all styles (landing scenes, studio, command palette, print)
+js/app.js       all logic (colour math, analysis, rendering, landing scroll scenes)
+favicon.svg
+THIRD_PARTY_NOTICES.md  React Bits licence for the ported effects
+vercel.json     static hosting config + security headers
+```
+
+No build step and no dependencies. The only external request is Google Fonts (Inter Tight, Inter, JetBrains Mono, Courier Prime).
+
+## Run locally
+
+Any static server works:
+
+```bash
+npx serve .
+# or
+python3 -m http.server 8080
+```
+
+Then open http://localhost:8080 (or the port shown). Opening `index.html` directly from disk also works.
+
+## Deploy to Vercel
+
+1. Push this folder to `github.com/Krithika-Selvam13/ChaosCanvas-2`.
+2. In Vercel, import the repo. Framework preset: **Other**. Build command: none. Output directory: `.` (root).
+3. Every push to `main` redeploys in a few seconds.
+
+## How the core maths works
+
+- **Contrast** — relative luminance `L = 0.2126 R + 0.7152 G + 0.0722 B` on linearised sRGB, ratio `(L1 + 0.05) / (L2 + 0.05)`. Thresholds: AA 4.5 (3 large), AAA 7 (4.5 large). The suggested fix mixes the text colour toward black or white in 1% steps until it passes.
+- **Palette** — pixels sampled (~80k), bucketed to 4 bits per channel, merged within RGB distance 56, top 6 kept.
+- **Clutter** — Sobel gradient magnitude summed over 16×16 px blocks and normalised; blocks above 0.45 count as dense.
+- **Diff** — a pixel is "changed" when any channel differs by more than the threshold (default 32/255).
+
+## Notes
+
+- Pins and the last code snippet are stored in `localStorage` on the viewer's device only.
+- Snapshot links carry pins, contrast checks and filter state, not the screenshot itself.
+- The landing page respects `prefers-reduced-motion` for CSS transitions; scroll scenes stay scroll-linked.
